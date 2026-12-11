@@ -1,0 +1,8 @@
+# Local environment secrets
+.env
+
+# Local dependencies and generated output
+node_modules/
+.expo/
+dist/
+*.tsbuildinfo
