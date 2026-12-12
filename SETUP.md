@@ -19,9 +19,30 @@ This guide walks you through creating and configuring your Supabase backend for 
 
 ---
 
-## Backend setup warning — read before running SQL
+## Backend setup
 
-The SQL examples in this guide are not yet a complete, verified migration for the current app. The current client calls RPC functions that are not defined in this guide, and the guide omits the `report_status_history` table used by the app. `db_design.md` describes additional database objects and policies that are not fully implemented by the SQL below. Do not treat successful execution of the current SQL snippets as proof that the backend is ready. See `E2E_TEST_REPORT.md` for the exact gaps and the tests still requiring a real Supabase project.
+Use a dedicated Supabase test project first. The repository migrations are:
+
+1. Run `supabase_setup.sql` in the Supabase SQL Editor.
+2. Run `supabase_production_hardening.sql` afterward.
+3. Enable Realtime in **Database → Publications** for `waste_collection_requests`, `notifications`, `profiles`, `environmental_reports`, and `payments`, or run the migration, which adds the first three.
+4. Create the first admin by signing up normally, then run:
+   `update public.profiles set role = 'admin' where email = 'you@example.com';`
+5. Add the app URL and redirect URLs under **Authentication → URL Configuration**.
+
+## Verify the backend
+
+After configuring `react_native_space/.env`, run:
+
+```bash
+cd react_native_space
+yarn backend:verify
+yarn typecheck
+npx expo-doctor
+```
+
+`backend:verify` checks REST access and the main application tables with the public anon key.
+It does not replace role-based, live authentication, Storage, Realtime, or mobile-device testing.
 
 ## 3. Database Schema
 

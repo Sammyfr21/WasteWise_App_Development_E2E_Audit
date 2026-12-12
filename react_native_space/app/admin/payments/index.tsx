@@ -55,11 +55,16 @@ export default function AdminPaymentsIndex() {
   const recordPayment = async () => {
     if (!dialog?.id) return;
     setActing(true);
-    const { error } = await supabase.from('payments').update({
-      payment_status: 'paid', payment_method: method,
-      transaction_reference: txRef.trim() || null,
-      paid_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-    }).eq('id', dialog.id);
+    if (method === 'mobile_money' && !txRef.trim()) {
+      setActing(false);
+      setSnack('Transaction reference is required for Mobile Money.');
+      return;
+    }
+    const { error } = await supabase.rpc('admin_record_payment', {
+      p_payment_id: dialog.id,
+      p_method: method,
+      p_reference: txRef.trim() || null,
+    });
     setActing(false);
     if (error) { setSnack(error.message); return; }
     setDialog(null); setTxRef(''); setSnack('Payment recorded'); fetch_();

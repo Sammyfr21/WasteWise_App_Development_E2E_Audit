@@ -52,12 +52,12 @@ export default function AdminReportDetail() {
 
   const updateStatus = async (newStatus: ReportStatus) => {
     setActing(true);
-    const updates: any = { status: newStatus, updated_at: new Date().toISOString() };
-    if (newStatus === 'assigned' && selectedCollector) updates.assigned_to = selectedCollector;
-    if (newStatus === 'resolved') { updates.resolution_notes = note; updates.resolved_at = new Date().toISOString(); }
-    const { error } = await supabase.from('environmental_reports').update(updates).eq('id', id);
-    // The reports_status_change database trigger writes report_status_history
-    // and sends notifications. Do not insert a second history row here.
+    const { error } = await supabase.rpc('admin_update_report', {
+      p_report_id: id,
+      p_status: newStatus,
+      p_assigned_to: newStatus === 'assigned' ? selectedCollector : null,
+      p_notes: note.trim() || null,
+    });
     setActing(false);
     if (error) { setSnack(error.message); return; }
     setDialog(null); setNote(''); setSnack('Status updated'); fetchData();
