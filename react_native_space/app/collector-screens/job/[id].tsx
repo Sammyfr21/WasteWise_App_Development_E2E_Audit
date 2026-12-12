@@ -9,6 +9,7 @@ import { uploadImageFromUri } from '../../../src/lib/storage';
 import StatusBadge from '../../../src/components/StatusBadge';
 import LoadingState from '../../../src/components/LoadingState';
 import ErrorState from '../../../src/components/ErrorState';
+import { getRequestContacts, type RequestContact } from '../../../src/lib/requestContacts';
 import { colors, fonts, spacing, radii, shadows } from '../../../constants/theme';
 import { formatStatus, formatDate, formatDateTime, getWasteCategoryInfo, getTimeSlotInfo, REQUEST_STEPS } from '../../../src/lib/utils';
 import type { WasteCollectionRequest, StatusHistoryEntry } from '../../../src/types';
@@ -16,6 +17,7 @@ import type { WasteCollectionRequest, StatusHistoryEntry } from '../../../src/ty
 export default function JobDetail() {
   const { id = '' } = useLocalSearchParams();
   const [req, setReq] = useState<WasteCollectionRequest | null>(null);
+  const [customer, setCustomer] = useState<RequestContact | null>(null);
   const [history, setHistory] = useState<StatusHistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -29,9 +31,17 @@ export default function JobDetail() {
   const fetchData = useCallback(async () => {
     if (!id) return;
     const { data, error: e } = await supabase.from('waste_collection_requests')
-      .select('*, customer:profiles!user_id(full_name, phone)').eq('id', id).single();
+      .select('*').eq('id', id).single();
     if (e) { setError(e.message); setLoading(false); return; }
-    setReq(data as any);
+    setReq(data as WasteCollectionRequest);
+    try {
+      const contacts = await getRequestContacts([id]);
+      setCustomer(contacts.get(id) ?? null);
+    } catch (contactError) {
+      setError(contactError instanceof Error ? contactError.message : 'Could not load customer contact details.');
+      setLoading(false);
+      return;
+    }
     const { data: h } = await supabase.from('collection_status_history')
       .select('*, changed_by_profile:profiles!changed_by(full_name)').eq('request_id', id).order('created_at');
     setHistory((h as any) ?? []);
@@ -119,12 +129,12 @@ export default function JobDetail() {
         <View style={styles.card}>
           <Text style={styles.sLabel}>Customer</Text>
           <View style={styles.custRow}>
-            <View style={styles.custAvatar}><Text style={styles.custInit}>{(req as any)?.customer?.full_name?.charAt(0)}</Text></View>
+            <View style={styles.custAvatar}><Text style={styles.custInit}>{customer?.full_name?.charAt(0)}</Text></View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.custName}>{(req as any)?.customer?.full_name}</Text>
-              <Text style={styles.custPhone}>{(req as any)?.customer?.phone}</Text>
+              <Text style={styles.custName}>{customer?.full_name}</Text>
+              <Text style={styles.custPhone}>{customer?.phone}</Text>
             </View>
-            <Pressable onPress={() => Linking.openURL(`tel:${(req as any)?.customer?.phone}`)} style={styles.callBtn}>
+            <Pressable onPress={() => customer?.phone && Linking.openURL(`tel:${customer.phone}`)} style={styles.callBtn}>
               <Ionicons name="call" size={20} color={colors.secondary} />
             </Pressable>
           </View>

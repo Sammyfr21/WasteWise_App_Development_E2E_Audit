@@ -7,6 +7,8 @@ import { useAuth } from '../../src/context/AuthContext';
 import { useNotifications } from '../../src/context/NotificationsContext';
 import { supabase } from '../../src/lib/supabase';
 import StatusBadge from '../../src/components/StatusBadge';
+import ErrorState from '../../src/components/ErrorState';
+import { getRequestContacts } from '../../src/lib/requestContacts';
 import { colors, fonts, spacing, radii, shadows } from '../../constants/theme';
 import { getGreeting, getWasteCategoryInfo, getTimeSlotInfo, formatDate } from '../../src/lib/utils';
 import type { WasteCollectionRequest } from '../../src/types';
@@ -18,20 +20,33 @@ export default function CollectorHome() {
   const uid = session?.user?.id;
   const [stats, setStats] = useState<any>(null);
   const [jobs, setJobs] = useState<WasteCollectionRequest[]>([]);
+  const [loadError, setLoadError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
   const fetch_ = useCallback(async () => {
     if (!uid) return;
-    const { data: s } = await supabase.rpc('collector_stats');
-    setStats(s);
-    const { data: j } = await supabase.from('waste_collection_requests').select('*, customer:profiles!user_id(full_name, phone)').eq('collector_id', uid).not('status', 'in', '(completed,cancelled,rejected)').order('preferred_date').limit(5);
-    setJobs((j as any) ?? []);
+    setLoadError('');
+    try {
+      const { data: s, error: statsError } = await supabase.rpc('collector_stats');
+      if (statsError) throw statsError;
+      setStats(s);
+      const { data: j, error: jobsError } = await supabase.from('waste_collection_requests')
+        .select('*').eq('collector_id', uid).not('status', 'in', '(completed,cancelled,rejected)').order('preferred_date').limit(5);
+      if (jobsError) throw jobsError;
+      const requests = j ?? [];
+      const contacts = await getRequestContacts(requests.map(request => request.id));
+      setJobs(requests.map(request => ({ ...request, customer: contacts.get(request.id) ?? null })) as WasteCollectionRequest[]);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Could not load your jobs.');
+    }
   }, [uid]);
 
   useEffect(() => { fetch_(); }, [fetch_]);
   const onRefresh = useCallback(async () => { setRefreshing(true); await fetch_(); setRefreshing(false); }, [fetch_]);
 
   const nextJob = jobs?.[0];
+
+  if (loadError) return <ErrorState message={loadError} onRetry={() => { void fetch_(); }} />;
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={{ paddingBottom: 32 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { onRefresh(); }} colors={[colors.primary]} />}>

@@ -8,6 +8,7 @@ import { supabase } from '../../../../src/lib/supabase';
 import StatusBadge from '../../../../src/components/StatusBadge';
 import LoadingState from '../../../../src/components/LoadingState';
 import ErrorState from '../../../../src/components/ErrorState';
+import { getRequestContacts, type RequestContact } from '../../../../src/lib/requestContacts';
 import { colors, fonts, spacing, radii, shadows } from '../../../../constants/theme';
 import { REQUEST_STEPS, formatStatus, formatDate, formatDateTime, getWasteCategoryInfo, getTimeSlotInfo } from '../../../../src/lib/utils';
 import type { WasteCollectionRequest, StatusHistoryEntry } from '../../../../src/types';
@@ -31,10 +32,21 @@ export default function RequestDetail() {
   const fetchData = useCallback(async () => {
     if (!id) return;
     const { data, error: e } = await supabase.from('waste_collection_requests')
-      .select('*, collector:profiles!collector_id(full_name, phone, avatar_url), payment:payments(id, amount, payment_status), feedback(rating, comment)')
+      .select('*, payment:payments(id, amount, payment_status), feedback(rating, comment)')
       .eq('id', id).single();
     if (e) { setError(e.message); setLoading(false); return; }
-    setReq(data as WasteCollectionRequest | null);
+    let contacts = new Map<string, RequestContact>();
+    try {
+      if (data.collector_id) contacts = await getRequestContacts([id]);
+    } catch (contactError) {
+      setError(contactError instanceof Error ? contactError.message : 'Could not load collector contact details.');
+      setLoading(false);
+      return;
+    }
+    setReq({
+      ...data,
+      collector: contacts.get(id) ?? null,
+    } as WasteCollectionRequest);
     const { data: h } = await supabase.from('collection_status_history')
       .select('*, changed_by_profile:profiles!changed_by(full_name)').eq('request_id', id).order('created_at');
     setHistory((h as StatusHistoryEntry[] | null) ?? []);

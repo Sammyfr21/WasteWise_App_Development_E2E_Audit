@@ -10,6 +10,8 @@ import { supabase } from '../../src/lib/supabase';
 import StatusBadge from '../../src/components/StatusBadge';
 import EmptyState from '../../src/components/EmptyState';
 import LoadingState from '../../src/components/LoadingState';
+import ErrorState from '../../src/components/ErrorState';
+import { getRequestContacts } from '../../src/lib/requestContacts';
 import { colors, fonts, spacing, radii, shadows } from '../../constants/theme';
 import { getWasteCategoryInfo, getTimeSlotInfo, formatDate } from '../../src/lib/utils';
 import type { WasteCollectionRequest } from '../../src/types';
@@ -24,11 +26,23 @@ export default function CollectorJobs() {
   const [tab, setTab] = useState<typeof TABS[number]>('Pending');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
 
   const fetch_ = useCallback(async () => {
     if (!uid) return;
-    const { data: d } = await supabase.from('waste_collection_requests').select('*, customer:profiles!user_id(full_name, phone)').eq('collector_id', uid).order('preferred_date');
-    setData((d as any) ?? []); setLoading(false);
+    setError('');
+    try {
+      const { data: d, error: requestError } = await supabase.from('waste_collection_requests')
+        .select('*').eq('collector_id', uid).order('preferred_date');
+      if (requestError) throw requestError;
+      const requests = d ?? [];
+      const contacts = await getRequestContacts(requests.map(request => request.id));
+      setData(requests.map(request => ({ ...request, customer: contacts.get(request.id) ?? null })) as WasteCollectionRequest[]);
+    } catch (fetchError) {
+      setError(fetchError instanceof Error ? fetchError.message : 'Could not load jobs.');
+    } finally {
+      setLoading(false);
+    }
   }, [uid]);
 
   useEffect(() => { fetch_(); }, [fetch_]);
@@ -41,6 +55,7 @@ export default function CollectorJobs() {
   });
 
   if (loading) return <LoadingState />;
+  if (error) return <ErrorState message={error} onRetry={() => { void fetch_(); }} />;
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>

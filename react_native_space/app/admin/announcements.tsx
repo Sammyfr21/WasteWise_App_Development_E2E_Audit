@@ -7,7 +7,6 @@ import LoadingState from '../../src/components/LoadingState';
 import EmptyState from '../../src/components/EmptyState';
 import { colors, fonts, spacing, radii, shadows } from '../../constants/theme';
 import { relativeTime } from '../../src/lib/utils';
-import type { UserRole } from '../../src/types';
 
 const AUDIENCES: { label: string; value: string }[] = [
   { label: 'All Users', value: 'all' },
@@ -27,16 +26,11 @@ export default function AdminAnnouncements() {
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchHistory = useCallback(async () => {
-    const { data } = await supabase.from('notifications')
-      .select('*').eq('notification_type', 'announcement').order('created_at', { ascending: false }).limit(50);
-    // Deduplicate by title+created_at (announcements are inserted per user)
-    const seen = new Set<string>();
-    const unique: any[] = [];
-    (data ?? []).forEach((n: any) => {
-      const key = `${n?.title}|${n?.created_at}`;
-      if (!seen.has(key)) { seen.add(key); unique.push(n); }
-    });
-    setHistory(unique); setLoading(false);
+    const { data, error } = await supabase.from('announcements')
+      .select('*').order('created_at', { ascending: false }).limit(50);
+    if (error) setSnack(error.message);
+    else setHistory(data ?? []);
+    setLoading(false);
   }, []);
 
   useEffect(() => { fetchHistory(); }, [fetchHistory]);
@@ -44,21 +38,14 @@ export default function AdminAnnouncements() {
   const send = async () => {
     if (!title.trim() || !message.trim()) { setSnack('Title and message are required'); return; }
     setSending(true);
-    // Get target users
-    let q = supabase.from('profiles').select('id').eq('is_active', true);
-    if (audience !== 'all') q = q.eq('role', audience);
-    const { data: users } = await q;
-    const recipients = users ?? [];
-    if (recipients.length === 0) { setSending(false); setSnack('No recipients found'); return; }
-
-    const notifications = recipients.map((u: any) => ({
-      user_id: u?.id, title: title.trim(), message: message.trim(),
-      notification_type: 'announcement' as const, is_read: false,
-    }));
-    const { error } = await supabase.from('notifications').insert(notifications);
+    const { data: count, error } = await supabase.rpc('send_announcement', {
+      p_title: title.trim(),
+      p_message: message.trim(),
+      p_audience: audience,
+    });
     setSending(false);
     if (error) { setSnack(error.message); return; }
-    setSnack(`Announcement sent to ${recipients.length} user(s)`);
+    setSnack(`Announcement sent to ${count} user(s)`);
     setTitle(''); setMessage(''); fetchHistory();
   };
 

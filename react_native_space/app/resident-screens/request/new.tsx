@@ -55,7 +55,7 @@ export default function NewRequest() {
 
   const submit = async () => {
     if (!category || !description || !address || !selectedDate || !slot) { setSnack('Please fill all required fields.'); return; }
-    if (!uid) { setSnack('Please sign in again before submitting a request.'); return; }
+    if (!uid || !profile?.community) { setSnack('Your profile is still loading. Please try again.'); return; }
     setLoading(true);
     try {
       let photoPath: string | null = null;
@@ -69,6 +69,7 @@ export default function NewRequest() {
         waste_description: description,
         quantity,
         address,
+        community: profile?.community,
         latitude: coords?.lat ?? null,
         longitude: coords?.lng ?? null,
         preferred_date: selectedDate,

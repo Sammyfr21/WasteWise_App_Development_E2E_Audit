@@ -25,7 +25,7 @@ Use a dedicated Supabase test project first. The repository migrations are:
 
 1. Run `supabase_setup.sql` in the Supabase SQL Editor.
 2. Run `supabase_production_hardening.sql` afterward.
-3. Enable Realtime in **Database → Publications** for `waste_collection_requests`, `notifications`, `profiles`, `environmental_reports`, and `payments`, or run the migration, which adds the first three.
+3. Enable Realtime in **Database → Publications** for `waste_collection_requests`, `notifications`, `profiles`, `environmental_reports`, and `payments`, or run the migration, which adds these tables.
 4. Create the first admin by signing up normally, then run:
    `update public.profiles set role = 'admin' where email = 'you@example.com';`
 5. Add the app URL and redirect URLs under **Authentication → URL Configuration**.
@@ -36,7 +36,7 @@ After configuring `react_native_space/.env`, run:
 
 ```bash
 cd react_native_space
-yarn backend:verify
+node scripts/verify-supabase.mjs
 yarn typecheck
 npx expo-doctor
 ```

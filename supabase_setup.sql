@@ -321,6 +321,63 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER STABLE;
 
+-- Serialize capacity checks so simultaneous requests cannot overbook a slot.
+CREATE OR REPLACE FUNCTION public.assert_collection_slot_available(
+  p_community public.community,
+  p_date DATE,
+  p_slot public.time_slot,
+  p_exclude_request_id UUID DEFAULT NULL
+) RETURNS VOID AS $$
+DECLARE
+  v_count INT;
+BEGIN
+  IF p_date <= CURRENT_DATE OR p_date > CURRENT_DATE + 30 THEN
+    RAISE EXCEPTION 'Choose a collection date from tomorrow through the next 30 days';
+  END IF;
+  IF EXTRACT(ISODOW FROM p_date) = 7 THEN
+    RAISE EXCEPTION 'Collections are not available on Sundays';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    'wastewise-slot:' || p_community::text || ':' || p_date::text || ':' || p_slot::text,
+    0
+  ));
+
+  SELECT count(*) INTO v_count
+  FROM public.waste_collection_requests
+  WHERE community = p_community
+    AND preferred_date = p_date
+    AND preferred_time_slot = p_slot
+    AND status NOT IN ('cancelled', 'rejected')
+    AND (p_exclude_request_id IS NULL OR id <> p_exclude_request_id);
+
+  IF v_count >= 10 THEN
+    RAISE EXCEPTION 'Selected time slot is fully booked';
+  END IF;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+REVOKE ALL ON FUNCTION public.assert_collection_slot_available(public.community, DATE, public.time_slot, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.assert_collection_slot_available(public.community, DATE, public.time_slot, UUID) TO authenticated;
+
+-- Return only the contact fields needed by either participant in a request.
+CREATE OR REPLACE FUNCTION public.get_request_contacts(p_request_ids UUID[])
+RETURNS TABLE(request_id UUID, full_name TEXT, phone TEXT, avatar_url TEXT) AS $$
+  SELECT r.id,
+         CASE WHEN r.user_id = auth.uid() THEN collector.full_name ELSE customer.full_name END,
+         CASE WHEN r.user_id = auth.uid() THEN collector.phone ELSE customer.phone END,
+         CASE WHEN r.user_id = auth.uid() THEN collector.avatar_url ELSE customer.avatar_url END
+  FROM public.waste_collection_requests r
+  LEFT JOIN public.profiles customer ON customer.id = r.user_id
+  LEFT JOIN public.profiles collector ON collector.id = r.collector_id
+  WHERE auth.uid() IS NOT NULL
+    AND r.id = ANY(COALESCE(p_request_ids, '{}'::UUID[]))
+    AND (r.user_id = auth.uid() OR r.collector_id = auth.uid());
+$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public;
+
+REVOKE ALL ON FUNCTION public.get_request_contacts(UUID[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_request_contacts(UUID[]) TO authenticated;
+
 -- Cancel a request
 CREATE OR REPLACE FUNCTION public.cancel_request(p_request_id UUID, p_reason TEXT)
 RETURNS VOID AS $$
@@ -343,9 +400,6 @@ BEGIN
   UPDATE public.waste_collection_requests
   SET status = 'cancelled', cancellation_reason = p_reason, updated_at = now()
   WHERE id = p_request_id;
-
-  INSERT INTO public.collection_status_history (request_id, status, note, changed_by)
-  VALUES (p_request_id, 'cancelled', COALESCE(p_reason, 'Cancelled by user'), auth.uid());
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
@@ -354,7 +408,6 @@ CREATE OR REPLACE FUNCTION public.reschedule_request(p_request_id UUID, p_date D
 RETURNS VOID AS $$
 DECLARE
   v_req public.waste_collection_requests%ROWTYPE;
-  v_cnt INT;
 BEGIN
   SELECT * INTO v_req FROM public.waste_collection_requests WHERE id = p_request_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Request not found'; END IF;
@@ -367,17 +420,7 @@ BEGIN
     RAISE EXCEPTION 'Unauthorized to reschedule this request';
   END IF;
 
-  IF EXTRACT(ISODOW FROM p_date) = 7 THEN
-    RAISE EXCEPTION 'Collections are not available on Sundays';
-  END IF;
-
-  SELECT count(*) INTO v_cnt FROM public.waste_collection_requests
-  WHERE community = v_req.community AND preferred_date = p_date AND preferred_time_slot = p_slot
-    AND status NOT IN ('cancelled', 'rejected') AND id != p_request_id;
-
-  IF v_cnt >= 10 THEN
-    RAISE EXCEPTION 'Selected time slot is fully booked';
-  END IF;
+  PERFORM public.assert_collection_slot_available(v_req.community, p_date, p_slot, p_request_id);
 
   UPDATE public.waste_collection_requests
   SET preferred_date = p_date, preferred_time_slot = p_slot, updated_at = now()
@@ -582,6 +625,12 @@ DECLARE
   v_rec record;
 BEGIN
   IF NOT public.is_admin() THEN RAISE EXCEPTION 'Admin authorization required'; END IF;
+  IF p_audience NOT IN ('all', 'resident', 'collector', 'admin') THEN
+    RAISE EXCEPTION 'Invalid announcement audience';
+  END IF;
+  IF btrim(COALESCE(p_title, '')) = '' OR btrim(COALESCE(p_message, '')) = '' THEN
+    RAISE EXCEPTION 'Announcement title and message are required';
+  END IF;
 
   FOR v_rec IN
     SELECT id FROM public.profiles
@@ -590,6 +639,7 @@ BEGIN
         p_audience = 'all'
         OR (p_audience = 'resident' AND role = 'resident')
         OR (p_audience = 'collector' AND role = 'collector')
+        OR (p_audience = 'admin' AND role = 'admin')
       )
   LOOP
     INSERT INTO public.notifications (user_id, title, message, notification_type)
@@ -706,6 +756,9 @@ ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.announcements DROP CONSTRAINT IF EXISTS announcements_audience_check;
+ALTER TABLE public.announcements ADD CONSTRAINT announcements_audience_check
+  CHECK (audience IN ('all', 'resident', 'collector', 'admin'));
 
 -- PROFILES
 DROP POLICY IF EXISTS "Users read own profile" ON public.profiles;
@@ -845,13 +898,25 @@ CREATE TRIGGER on_auth_user_created
 -- Auto reference for waste requests
 CREATE OR REPLACE FUNCTION public.trigger_set_request_reference()
 RETURNS TRIGGER AS $$
+DECLARE
+  v_community public.community;
 BEGIN
+  SELECT community INTO v_community
+  FROM public.profiles
+  WHERE id = NEW.user_id;
+  IF v_community IS NULL THEN
+    RAISE EXCEPTION 'A valid resident profile is required to submit a collection request';
+  END IF;
+  NEW.community := v_community;
+  PERFORM public.assert_collection_slot_available(
+    NEW.community, NEW.preferred_date, NEW.preferred_time_slot, NULL
+  );
   IF NEW.request_reference IS NULL OR NEW.request_reference = '' THEN
     NEW.request_reference := public.next_reference('WW');
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 DROP TRIGGER IF EXISTS set_request_reference ON public.waste_collection_requests;
 CREATE TRIGGER set_request_reference
@@ -861,18 +926,87 @@ CREATE TRIGGER set_request_reference
 -- Auto reference for environmental reports
 CREATE OR REPLACE FUNCTION public.trigger_set_report_reference()
 RETURNS TRIGGER AS $$
+DECLARE
+  v_community public.community;
 BEGIN
+  SELECT community INTO v_community
+  FROM public.profiles
+  WHERE id = NEW.user_id;
+  IF v_community IS NULL THEN
+    RAISE EXCEPTION 'A valid resident profile is required to submit an environmental report';
+  END IF;
+  NEW.community := v_community;
   IF NEW.report_reference IS NULL OR NEW.report_reference = '' THEN
     NEW.report_reference := public.next_reference('RPT');
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 DROP TRIGGER IF EXISTS set_report_reference ON public.environmental_reports;
 CREATE TRIGGER set_report_reference
   BEFORE INSERT ON public.environmental_reports
   FOR EACH ROW EXECUTE FUNCTION public.trigger_set_report_reference();
+
+CREATE OR REPLACE FUNCTION public.handle_request_created()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.collection_status_history (request_id, status, note, changed_by)
+  VALUES (NEW.id, NEW.status::text, 'Request submitted', NEW.user_id);
+
+  INSERT INTO public.notifications (user_id, title, message, notification_type, related_request_id)
+  SELECT p.id, 'Request submitted', 'Your collection request ' || NEW.request_reference || ' was submitted.',
+         'request', NEW.id
+  FROM public.profiles p
+  WHERE p.id = NEW.user_id
+    AND COALESCE(p.notification_prefs->>'request', 'true') <> 'false';
+
+  INSERT INTO public.notifications (user_id, title, message, notification_type, related_request_id)
+  SELECT p.id, 'New collection request',
+         'A new collection request ' || NEW.request_reference || ' needs review.',
+         'request', NEW.id
+  FROM public.profiles p
+  WHERE p.role = 'admin' AND p.is_active = true
+    AND COALESCE(p.notification_prefs->>'request', 'true') <> 'false';
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+DROP TRIGGER IF EXISTS requests_after_insert ON public.waste_collection_requests;
+CREATE TRIGGER requests_after_insert
+  AFTER INSERT ON public.waste_collection_requests
+  FOR EACH ROW EXECUTE FUNCTION public.handle_request_created();
+
+CREATE OR REPLACE FUNCTION public.handle_report_created()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.report_status_history (report_id, status, note, changed_by)
+  VALUES (NEW.id, NEW.status, 'Report submitted', NEW.user_id);
+
+  INSERT INTO public.notifications (user_id, title, message, notification_type, related_report_id)
+  SELECT p.id, 'Report submitted', 'Your report ' || NEW.report_reference || ' was submitted.',
+         'report', NEW.id
+  FROM public.profiles p
+  WHERE p.id = NEW.user_id
+    AND COALESCE(p.notification_prefs->>'report', 'true') <> 'false';
+
+  INSERT INTO public.notifications (user_id, title, message, notification_type, related_report_id)
+  SELECT p.id, 'New environmental report',
+         'A new environmental report ' || NEW.report_reference || ' needs review.',
+         'report', NEW.id
+  FROM public.profiles p
+  WHERE p.role = 'admin' AND p.is_active = true
+    AND COALESCE(p.notification_prefs->>'report', 'true') <> 'false';
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+DROP TRIGGER IF EXISTS reports_after_insert ON public.environmental_reports;
+CREATE TRIGGER reports_after_insert
+  AFTER INSERT ON public.environmental_reports
+  FOR EACH ROW EXECUTE FUNCTION public.handle_report_created();
 
 -- Auto-create payment on request approval
 CREATE OR REPLACE FUNCTION public.create_payment_on_approval()

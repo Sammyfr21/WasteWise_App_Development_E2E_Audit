@@ -6,6 +6,8 @@ import { router } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 import { supabase } from '../../src/lib/supabase';
 import EmptyState from '../../src/components/EmptyState';
+import ErrorState from '../../src/components/ErrorState';
+import { getRequestContacts } from '../../src/lib/requestContacts';
 import { colors, fonts, spacing, radii, shadows } from '../../constants/theme';
 import { formatDate, getWasteCategoryInfo } from '../../src/lib/utils';
 import type { WasteCollectionRequest } from '../../src/types';
@@ -16,14 +18,26 @@ export default function CollectorHistory() {
   const uid = session?.user?.id;
   const [data, setData] = useState<WasteCollectionRequest[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
 
   const fetch_ = useCallback(async () => {
     if (!uid) return;
-    const { data: d } = await supabase.from('waste_collection_requests').select('*, customer:profiles!user_id(full_name)').eq('collector_id', uid).eq('status', 'completed').order('completed_at', { ascending: false });
-    setData((d as any) ?? []);
+    setError('');
+    try {
+      const { data: d, error: requestError } = await supabase.from('waste_collection_requests')
+        .select('*').eq('collector_id', uid).eq('status', 'completed').order('completed_at', { ascending: false });
+      if (requestError) throw requestError;
+      const requests = d ?? [];
+      const contacts = await getRequestContacts(requests.map(request => request.id));
+      setData(requests.map(request => ({ ...request, customer: contacts.get(request.id) ?? null })) as WasteCollectionRequest[]);
+    } catch (fetchError) {
+      setError(fetchError instanceof Error ? fetchError.message : 'Could not load collection history.');
+    }
   }, [uid]);
 
   useEffect(() => { fetch_(); }, [fetch_]);
+
+  if (error) return <ErrorState message={error} onRetry={() => { void fetch_(); }} />;
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>

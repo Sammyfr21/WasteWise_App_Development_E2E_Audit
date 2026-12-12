@@ -18,7 +18,7 @@ import type { EnvironmentalReport, ReportCategory } from '../../src/types';
 import type { ComponentProps } from 'react';
 
 export default function ReportTab() {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState('new');
   const [category, setCategory] = useState<ReportCategory | ''>('');
@@ -59,7 +59,7 @@ export default function ReportTab() {
   const submit = async () => {
     if (!category || !description || !address) { setSnack('Please fill required fields.'); return; }
     if (category === 'illegal_dumping' && !photo) { setSnack('Photo required for illegal dumping.'); return; }
-    if (!uid) { setSnack('Please sign in again before submitting a report.'); return; }
+    if (!uid || !profile?.community) { setSnack('Your profile is still loading. Please try again.'); return; }
     setLoading(true);
     try {
       let photoPath: string | null = null;
@@ -75,7 +75,7 @@ export default function ReportTab() {
         latitude: coords?.lat ?? null,
         longitude: coords?.lng ?? null,
         address,
-        community: 'Tarkwa',
+        community: profile.community,
         observed_at: new Date().toISOString(),
       }).select('report_reference').single();
       if (error) throw error;

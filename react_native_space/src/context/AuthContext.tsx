@@ -7,6 +7,7 @@ import type { Profile, UserRole } from '../types';
 interface AuthState {
   session: Session | null;
   profile: Profile | null;
+  profileError: string | null;
   role: UserRole | null;
   isLoading: boolean;
   signIn: (identifier: string, password: string) => Promise<string | null>;
@@ -16,7 +17,7 @@ interface AuthState {
 }
 
 const AuthContext = createContext<AuthState>({
-  session: null, profile: null, role: null, isLoading: true,
+  session: null, profile: null, profileError: null, role: null, isLoading: true,
   signIn: async () => null, signUp: async () => ({ error: null, needsConfirmation: false }),
   signOut: async () => {}, refreshProfile: async () => {},
 });
@@ -24,6 +25,7 @@ const AuthContext = createContext<AuthState>({
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const currentUserId = useRef<string | null>(null);
 
@@ -31,9 +33,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const { data, error } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
       if (error) throw error;
-      if (currentUserId.current === uid) setProfile(data as Profile | null);
-    } catch {
-      if (currentUserId.current === uid) setProfile(null);
+      if (!data) throw new Error('Your account profile could not be found. Please contact WasteWise support.');
+      if (currentUserId.current === uid) {
+        setProfile(data as Profile);
+        setProfileError(null);
+      }
+    } catch (error) {
+      if (currentUserId.current === uid) {
+        setProfile(null);
+        setProfileError(error instanceof Error ? error.message : 'Could not load your account profile.');
+      }
     }
   }, []);
 
@@ -51,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       currentUserId.current = nextUserId;
       setSession(nextSession);
       setProfile(null);
+      setProfileError(null);
 
       if (!nextUserId) {
         setIsLoading(false);
@@ -119,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
     currentUserId.current = null;
     setProfile(null);
+    setProfileError(null);
     setSession(null);
   }, []);
 
@@ -128,7 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session, fetchProfile]);
 
   return (
-    <AuthContext.Provider value={{ session, profile, role: profile?.role ?? null, isLoading, signIn, signUp, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ session, profile, profileError, role: profile?.role ?? null, isLoading, signIn, signUp, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

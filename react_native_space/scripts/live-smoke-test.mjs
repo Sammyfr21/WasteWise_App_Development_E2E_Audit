@@ -42,39 +42,13 @@ const residentEmail = process.env.TEST_RESIDENT_EMAIL?.trim();
 const residentPassword = process.env.TEST_RESIDENT_PASSWORD?.trim();
 if (!residentEmail || !residentPassword) throw new Error('TEST_RESIDENT_EMAIL and TEST_RESIDENT_PASSWORD are required');
 
-let signup;
-try {
-  signup = await request('Resident sign-in', '/auth/v1/token?grant_type=password', {
-    method: 'POST',
-    body: JSON.stringify({
-      email: residentEmail,
-      password: residentPassword,
-    }),
-  });
-} catch (signInError) {
-  const creation = await request('Resident test account setup', '/auth/v1/signup', {
-    method: 'POST',
-    body: JSON.stringify({
-      email: residentEmail,
-      password: residentPassword,
-      data: {
-        full_name: 'WasteWise Resident Test',
-        phone: '0500000000',
-        address: 'Automated Test Address',
-        community: 'Tarkwa',
-        account_type: 'household',
-      },
-    }),
-  }).catch(() => null);
-
-  if (creation?.access_token) {
-    signup = creation;
-  } else {
-    throw new Error(
-      `Sign-in failed and account setup could not create an authenticated session. ${String(signInError.message)}`
-    );
-  }
-}
+const signup = await request('Resident sign-in', '/auth/v1/token?grant_type=password', {
+  method: 'POST',
+  body: JSON.stringify({
+    email: residentEmail,
+    password: residentPassword,
+  }),
+});
 
 await pass('Resident authentication sign-in');
 
