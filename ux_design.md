@@ -46,7 +46,7 @@
 ## 3. Login (`app/auth/login.tsx`)
 - Top hero band: deep green with a curved bottom edge, the logo and "Welcome back".
 - Form card fields:
-  - "Email or phone number": if the value contains no `@`, AuthProvider calls RPC `email_for_phone` first.
+  - "Email or phone number": email signs in directly; a phone number is sent to the server-side `phone-password-sign-in` Edge Function, which returns session tokens without disclosing the account email.
   - Password: eye toggle inside the field.
 - "Forgot password?" link pushes forgot-password.
 - "Log In" primary button with a loading state.

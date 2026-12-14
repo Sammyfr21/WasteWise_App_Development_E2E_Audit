@@ -6,3 +6,5 @@ node_modules/
 .expo/
 dist/
 *.tsbuildinfo
+.yarn/install-state.gz
+.yarn/build-state.yml

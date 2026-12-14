@@ -1,0 +1,4 @@
+project_id = "wastewise"
+
+[functions.phone-password-sign-in]
+verify_jwt = true

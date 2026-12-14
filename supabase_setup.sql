@@ -280,14 +280,6 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
--- Retrieve profile email for login by phone number
-CREATE OR REPLACE FUNCTION public.email_for_phone(p_phone TEXT)
-RETURNS TEXT AS $$
-  SELECT email FROM public.profiles
-  WHERE phone = p_phone AND is_active = true
-  LIMIT 1;
-$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = public;
-
 -- Calculate slot availability for date range
 CREATE OR REPLACE FUNCTION public.get_slot_availability(p_community community, p_from DATE, p_to DATE)
 RETURNS TABLE(date DATE, slot time_slot, booked INT, available BOOLEAN) AS $$

@@ -14,7 +14,8 @@ import { REQUEST_STEPS, formatStatus, formatDate, formatDateTime, getWasteCatego
 import type { WasteCollectionRequest, StatusHistoryEntry } from '../../../../src/types';
 
 export default function RequestDetail() {
-  const { id = '' } = useLocalSearchParams();
+  const { id: routeId } = useLocalSearchParams();
+  const id = Array.isArray(routeId) ? routeId[0] ?? '' : routeId ?? '';
   const { session } = useAuth();
   const [req, setReq] = useState<WasteCollectionRequest | null>(null);
   const [history, setHistory] = useState<StatusHistoryEntry[]>([]);

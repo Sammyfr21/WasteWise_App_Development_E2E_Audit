@@ -238,7 +238,7 @@ All are SECURITY DEFINER with role checks. They raise exceptions with readable m
 
 | Function | Caller | Behaviour |
 |---|---|---|
-| `email_for_phone(p_phone text) returns text` | anon | Returns the email for an active profile with that phone, or null (used for phone login) |
+| `consume_phone_login_rate_limit(p_phone_hash text, p_ip_hash text) returns boolean` | service_role only, called by the `phone-password-sign-in` Edge Function | Enforces per-phone and per-IP rate limits using keyed hashes; does not expose profile emails |
 | `get_slot_availability(p_community community, p_from date, p_to date) returns table(date date, slot time_slot, booked int, available boolean)` | authenticated | Sundays are unavailable; capacity 10 |
 | `cancel_request(p_request_id uuid, p_reason text)` | owner (status pending or approved) or admin (any non-final) | Sets cancelled and cancellation_reason. Cancelled is final: every RPC and the update policy reject changes to cancelled, completed or rejected rows |
 | `reschedule_request(p_request_id uuid, p_date date, p_slot time_slot)` | owner while pending, approved or assigned | Validates date and capacity, updates, inserts a history note "Rescheduled to …" and notifies the owner and the collector ("Collection rescheduled") |

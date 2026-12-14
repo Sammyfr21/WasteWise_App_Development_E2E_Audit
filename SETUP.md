@@ -25,10 +25,12 @@ Use a dedicated Supabase test project first. The repository migrations are:
 
 1. Run `supabase_setup.sql` in the Supabase SQL Editor.
 2. Run `supabase_production_hardening.sql` afterward.
-3. Enable Realtime in **Database → Publications** for `waste_collection_requests`, `notifications`, `profiles`, `environmental_reports`, and `payments`, or run the migration, which adds these tables.
-4. Create the first admin by signing up normally, then run:
+3. Run `supabase_phone_login_hardening.sql` to remove the public phone-to-email lookup, install server-side phone-login rate limiting, and set explicit search paths on project `SECURITY DEFINER` functions.
+4. Deploy `supabase/functions/phone-password-sign-in` as an Edge Function with JWT verification enabled, for example: `supabase functions deploy phone-password-sign-in --project-ref <project-ref>`. Configure `PHONE_LOGIN_RATE_LIMIT_SECRET` as a random value of at least 32 bytes in the Edge Function secrets; keep it server-side and never add it to the app's `.env`.
+5. Enable Realtime in **Database → Publications** for `waste_collection_requests`, `notifications`, `profiles`, `environmental_reports`, and `payments`, or run the migration, which adds these tables.
+6. Create the first admin by signing up normally, then run:
    `update public.profiles set role = 'admin' where email = 'you@example.com';`
-5. Add the app URL and redirect URLs under **Authentication → URL Configuration**.
+7. Add the app URL and redirect URLs under **Authentication → URL Configuration**.
 
 ## Verify the backend
 

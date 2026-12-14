@@ -15,7 +15,8 @@ import { formatStatus, formatDate, formatDateTime, getWasteCategoryInfo, getTime
 import type { WasteCollectionRequest, StatusHistoryEntry } from '../../../src/types';
 
 export default function JobDetail() {
-  const { id = '' } = useLocalSearchParams();
+  const { id: routeId } = useLocalSearchParams();
+  const id = Array.isArray(routeId) ? routeId[0] ?? '' : routeId ?? '';
   const [req, setReq] = useState<WasteCollectionRequest | null>(null);
   const [customer, setCustomer] = useState<RequestContact | null>(null);
   const [history, setHistory] = useState<StatusHistoryEntry[]>([]);

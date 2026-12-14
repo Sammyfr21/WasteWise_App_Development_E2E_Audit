@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef, type ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { isSupabaseConfigured } from '../lib/config';
-import type { Session } from '@supabase/supabase-js';
+import { FunctionsHttpError, type Session } from '@supabase/supabase-js';
 import type { Profile, UserRole } from '../types';
 
 interface AuthState {
@@ -87,14 +87,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async (identifier: string, password: string): Promise<string | null> => {
     if (!isSupabaseConfigured) return 'Supabase is not configured. Add your project URL and anon key to the .env file.';
     try {
-      let email = identifier.trim();
-      if (!email.includes('@')) {
-        const { data, error } = await supabase.rpc('email_for_phone', { p_phone: email });
-        if (error) return error.message;
-        if (typeof data !== 'string' || !data) return 'No account found with this phone number.';
-        email = data;
+      const trimmedIdentifier = identifier.trim();
+      if (!trimmedIdentifier.includes('@')) {
+        const { data, error } = await supabase.functions.invoke<{
+          access_token: string;
+          refresh_token: string;
+        }>('phone-password-sign-in', {
+          body: { phone: trimmedIdentifier, password },
+        });
+        if (error) {
+          if (error instanceof FunctionsHttpError && error.context.status === 401) {
+            return 'Invalid phone number or password.';
+          }
+          if (error instanceof FunctionsHttpError && error.context.status === 429) {
+            return 'Too many sign-in attempts. Please wait and try again.';
+          }
+          return 'Phone sign-in is unavailable. Please try again later.';
+        }
+        if (!data?.access_token || !data.refresh_token) {
+          return 'Phone sign-in is unavailable. Please try again later.';
+        }
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: data.access_token,
+          refresh_token: data.refresh_token,
+        });
+        return sessionError?.message ?? null;
       }
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+      const { error } = await supabase.auth.signInWithPassword({
+        email: trimmedIdentifier,
+        password,
+      });
       return error?.message ?? null;
     } catch (error) {
       return error instanceof Error ? error.message : 'Unable to sign in. Please try again.';
