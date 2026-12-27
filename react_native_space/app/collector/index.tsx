@@ -1,10 +1,11 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import { router } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 import { useNotifications } from '../../src/context/NotificationsContext';
+import { useFocusRefresh } from '../../src/hooks/useFocusRefresh';
 import { supabase } from '../../src/lib/supabase';
 import StatusBadge from '../../src/components/StatusBadge';
 import ErrorState from '../../src/components/ErrorState';
@@ -41,7 +42,7 @@ export default function CollectorHome() {
     }
   }, [uid]);
 
-  useEffect(() => { fetch_(); }, [fetch_]);
+  useFocusRefresh(fetch_);
   const onRefresh = useCallback(async () => { setRefreshing(true); await fetch_(); setRefreshing(false); }, [fetch_]);
 
   const nextJob = jobs?.[0];

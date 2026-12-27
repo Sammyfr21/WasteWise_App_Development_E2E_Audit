@@ -40,12 +40,16 @@ export default function NewRequest() {
   }
 
   const useMyLocation = async () => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') { setSnack('Location permission denied'); return; }
-    const loc = await Location.getCurrentPositionAsync({});
-    setCoords({ lat: loc.coords.latitude, lng: loc.coords.longitude });
-    const geo = await Location.reverseGeocodeAsync({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
-    if (geo?.[0]) setAddress([geo[0].street, geo[0].city, geo[0].region].filter(Boolean).join(', '));
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') { setSnack('Location permission denied'); return; }
+      const loc = await Location.getCurrentPositionAsync({});
+      setCoords({ lat: loc.coords.latitude, lng: loc.coords.longitude });
+      const geo = await Location.reverseGeocodeAsync({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
+      if (geo?.[0]) setAddress([geo[0].street, geo[0].city, geo[0].region].filter(Boolean).join(', '));
+    } catch {
+      setSnack('Could not look up your address. Please type it in.');
+    }
   };
 
   const pickPhoto = async () => {

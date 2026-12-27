@@ -1,9 +1,10 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, RefreshControl, Alert, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Button, Snackbar } from 'react-native-paper';
 import { Stack, router } from 'expo-router';
 import Ionicons from '@react-native-vector-icons/ionicons';
+import { useFocusRefresh } from '../../../src/hooks/useFocusRefresh';
 import { supabase } from '../../../src/lib/supabase';
 import LoadingState from '../../../src/components/LoadingState';
 import EmptyState from '../../../src/components/EmptyState';
@@ -21,7 +22,7 @@ export default function AdminCentersIndex() {
     setData((d as any) ?? []); setLoading(false);
   }, []);
 
-  useEffect(() => { fetch_(); }, [fetch_]);
+  useFocusRefresh(fetch_);
 
   const handleDelete = (center: RecyclingCenter) => {
     const doDelete = async () => {

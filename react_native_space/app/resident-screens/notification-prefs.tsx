@@ -16,9 +16,10 @@ export default function NotificationPrefs() {
   const [snack, setSnack] = useState('');
   const save = async () => {
     setLoading(true);
-    await supabase.from('profiles').update({ notification_prefs: { request, report, payment } }).eq('id', profile?.id ?? '');
-    await refreshProfile();
+    const { error } = await supabase.from('profiles').update({ notification_prefs: { request, report, payment } }).eq('id', profile?.id ?? '');
+    if (!error) await refreshProfile();
     setLoading(false);
+    if (error) { setSnack(error.message); return; }
     setSnack('Preferences saved');
   };
   return (

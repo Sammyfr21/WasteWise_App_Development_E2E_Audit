@@ -1,8 +1,9 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Searchbar } from 'react-native-paper';
 import { Stack, router } from 'expo-router';
+import { useFocusRefresh } from '../../../src/hooks/useFocusRefresh';
 import { supabase } from '../../../src/lib/supabase';
 import StatusBadge from '../../../src/components/StatusBadge';
 import LoadingState from '../../../src/components/LoadingState';
@@ -23,7 +24,7 @@ export default function AdminRequestsIndex() {
     setData((d as any) ?? []); setLoading(false);
   }, [search]);
 
-  useEffect(() => { fetch_(); }, [fetch_]);
+  useFocusRefresh(fetch_);
 
   if (loading) return <><Stack.Screen options={{ title: 'Requests' }} /><LoadingState /></>;
 

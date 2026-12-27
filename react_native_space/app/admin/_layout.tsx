@@ -71,7 +71,12 @@ export default function AdminLayout() {
       <Stack screenOptions={{
         headerTintColor: colors.primary,
         headerTitleStyle: { fontFamily: 'Inter_600SemiBold' },
-        headerLeft: () => <Pressable onPress={() => setDrawerOpen(true)} style={{ marginLeft: 8 }}><Ionicons name="menu" size={28} color={colors.primary} /></Pressable>,
+        headerLeft: ({ canGoBack }) => (
+          <View style={styles.headerLeft}>
+            {canGoBack ? <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back"><Ionicons name="arrow-back" size={26} color={colors.primary} /></Pressable> : null}
+            <Pressable onPress={() => setDrawerOpen(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Menu"><Ionicons name="menu" size={28} color={colors.primary} /></Pressable>
+          </View>
+        ),
       }} />
       {drawerOpen && (
         <Portal>
@@ -92,6 +97,7 @@ const styles = StyleSheet.create({
   menuItemActive: { backgroundColor: 'rgba(139,195,74,0.15)' },
   menuLabel: { fontFamily: fonts.bodyMedium, fontSize: 14, color: 'rgba(255,255,255,0.7)' },
   menuLabelActive: { color: '#FFF' },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 16, marginHorizontal: 8 },
   overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.4)' },
   drawerSheet: { position: 'absolute', top: 0, left: 0, bottom: 0, width: 280, backgroundColor: colors.primary },
 });

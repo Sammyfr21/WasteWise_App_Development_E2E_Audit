@@ -1,8 +1,9 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
+import { useFocusRefresh } from '../../src/hooks/useFocusRefresh';
 import { supabase } from '../../src/lib/supabase';
 import StatusBadge from '../../src/components/StatusBadge';
 import EmptyState from '../../src/components/EmptyState';
@@ -15,10 +16,11 @@ export default function CollectorSchedule() {
   const insets = useSafeAreaInsets();
   const uid = session?.user?.id;
   const [jobs, setJobs] = useState<WasteCollectionRequest[]>([]);
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!uid) return;
     supabase.from('waste_collection_requests').select('*').eq('collector_id', uid).not('status', 'in', '(completed,cancelled,rejected)').order('preferred_date').then(({ data }) => setJobs((data as any) ?? []));
   }, [uid]);
+  useFocusRefresh(load);
   return (
     <ScrollView style={[styles.root, { paddingTop: insets.top }]} contentContainerStyle={{ padding: spacing.md, paddingBottom: 48 }}>
       <Text style={styles.title}>Schedule</Text>

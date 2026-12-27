@@ -1,9 +1,10 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
+import { useFocusRefresh } from '../../src/hooks/useFocusRefresh';
 import { supabase } from '../../src/lib/supabase';
 import EmptyState from '../../src/components/EmptyState';
 import ErrorState from '../../src/components/ErrorState';
@@ -35,7 +36,7 @@ export default function CollectorHistory() {
     }
   }, [uid]);
 
-  useEffect(() => { fetch_(); }, [fetch_]);
+  useFocusRefresh(fetch_);
 
   if (error) return <ErrorState message={error} onRetry={() => { void fetch_(); }} />;
 

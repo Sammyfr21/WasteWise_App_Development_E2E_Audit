@@ -18,7 +18,7 @@ export default function ForgotPassword() {
     if (!email.includes('@')) { setError('Enter a valid email.'); return; }
     setLoading(true); setError('');
     const redirectTo = Linking.createURL('/auth/reset-password');
-    const { error: e } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    const { error: e } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
     setLoading(false);
     if (e) { setError(e.message); return; }
     setSent(true);

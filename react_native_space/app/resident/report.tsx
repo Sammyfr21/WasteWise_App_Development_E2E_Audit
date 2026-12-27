@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, RefreshControl, Alert, Platform } from 'react-native';
 import { TextInput, Button, Snackbar, SegmentedButtons } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import * as Location from 'expo-location';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
+import { useFocusRefresh } from '../../src/hooks/useFocusRefresh';
 import { supabase } from '../../src/lib/supabase';
 import { uploadImageFromUri } from '../../src/lib/storage';
 import StatusBadge from '../../src/components/StatusBadge';
@@ -40,7 +41,7 @@ export default function ReportTab() {
     setReports((data as EnvironmentalReport[] | null) ?? []);
   }, [uid]);
 
-  useEffect(() => { fetchReports(); }, [fetchReports]);
+  useFocusRefresh(fetchReports);
 
   const pickPhoto = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
@@ -48,12 +49,16 @@ export default function ReportTab() {
   };
 
   const useLocation = async () => {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') { setSnack('Location permission denied'); return; }
-    const loc = await Location.getCurrentPositionAsync({});
-    setCoords({ lat: loc.coords.latitude, lng: loc.coords.longitude });
-    const geo = await Location.reverseGeocodeAsync({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
-    if (geo?.[0]) setAddress([geo[0].street, geo[0].city, geo[0].region].filter(Boolean).join(', '));
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') { setSnack('Location permission denied'); return; }
+      const loc = await Location.getCurrentPositionAsync({});
+      setCoords({ lat: loc.coords.latitude, lng: loc.coords.longitude });
+      const geo = await Location.reverseGeocodeAsync({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
+      if (geo?.[0]) setAddress([geo[0].street, geo[0].city, geo[0].region].filter(Boolean).join(', '));
+    } catch {
+      setSnack('Could not look up your address. Please type it in.');
+    }
   };
 
   const submit = async () => {

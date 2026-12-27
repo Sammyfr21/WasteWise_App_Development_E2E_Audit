@@ -18,6 +18,11 @@ export default function CollectorProfile() {
         <Text style={styles.email}>{profile?.email ?? ''}</Text>
       </View>
       <View style={styles.content}>
+        <Pressable style={styles.row} onPress={() => router.push('/collector-screens/reports')}>
+          <View style={styles.rowIcon}><Ionicons name="megaphone" size={20} color={colors.primary} /></View>
+          <Text style={styles.rowLabel}>Assigned Reports</Text>
+          <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
+        </Pressable>
         <Pressable style={styles.row} onPress={() => router.push('/collector-screens/profile-edit')}>
           <View style={styles.rowIcon}><Ionicons name="create" size={20} color={colors.primary} /></View>
           <Text style={styles.rowLabel}>Edit Profile</Text>

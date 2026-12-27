@@ -1,8 +1,9 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, RefreshControl } from 'react-native';
 import { Chip } from 'react-native-paper';
 import { Stack, router } from 'expo-router';
 import { useAuth } from '../../../src/context/AuthContext';
+import { useFocusRefresh } from '../../../src/hooks/useFocusRefresh';
 import { supabase } from '../../../src/lib/supabase';
 import StatusBadge from '../../../src/components/StatusBadge';
 import EmptyState from '../../../src/components/EmptyState';
@@ -27,7 +28,7 @@ export default function PaymentsScreen() {
     setPayments((data as any) ?? []); setLoading(false);
   }, [uid]);
 
-  useEffect(() => { fetch_(); }, [fetch_]);
+  useFocusRefresh(fetch_);
   const onRefresh = useCallback(async () => { setRefreshing(true); await fetch_(); setRefreshing(false); }, [fetch_]);
 
   const filtered = payments.filter(p => filter === 'All' || p?.payment_status === filter.toLowerCase());

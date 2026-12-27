@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useFocusRefresh } from '../../../src/hooks/useFocusRefresh';
 import { supabase } from '../../../src/lib/supabase';
+import SignedPhoto from '../../../src/components/SignedPhoto';
 import StatusBadge from '../../../src/components/StatusBadge';
 import LoadingState from '../../../src/components/LoadingState';
 import { colors, fonts, spacing, radii, shadows } from '../../../constants/theme';
@@ -13,11 +15,12 @@ export default function ReportDetail() {
   const [report, setReport] = useState<EnvironmentalReport | null>(null);
   const [history, setHistory] = useState<StatusHistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!id) return;
     supabase.from('environmental_reports').select('*').eq('id', id).single().then(({ data }) => { setReport(data as any); });
     supabase.from('report_status_history').select('*, changed_by_profile:profiles!changed_by(full_name)').eq('report_id', id).order('created_at').then(({ data }) => { setHistory((data as any) ?? []); setLoading(false); });
   }, [id]);
+  useFocusRefresh(load);
   if (loading) return <><Stack.Screen options={{ title: 'Report' }} /><LoadingState /></>;
   if (!report) return <><Stack.Screen options={{ title: 'Report' }} /><Text>Not found</Text></>;
   const cat = getReportCategoryInfo(report.category);
@@ -32,6 +35,7 @@ export default function ReportDetail() {
           <Text style={styles.meta}>Address: {report.address}</Text>
           <Text style={styles.meta}>Observed: {formatDateTime(report.observed_at)}</Text>
         </View>
+        <SignedPhoto bucket="report-photos" path={report.photo_path} label="Photo" />
         {report.resolution_notes && <View style={styles.card}><Text style={styles.sLabel}>Resolution</Text><Text style={styles.detail}>{report.resolution_notes}</Text></View>}
         <View style={styles.card}>
           <Text style={styles.sLabel}>Status History</Text>

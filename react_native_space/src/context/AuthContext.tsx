@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { isSupabaseConfigured } from '../lib/config';
 import { FunctionsHttpError, type Session } from '@supabase/supabase-js';
@@ -40,7 +41,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } catch (error) {
       if (currentUserId.current === uid) {
-        setProfile(null);
+        // Keep a profile that already loaded, so a dropped connection does not
+        // push the user off the screen they are using.
+        setProfile(previous => (previous?.id === uid ? previous : null));
         setProfileError(error instanceof Error ? error.message : 'Could not load your account profile.');
       }
     }
@@ -57,8 +60,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!active) return;
       const nextUserId = nextSession?.user?.id ?? null;
+      const isSameUser = nextUserId !== null && nextUserId === currentUserId.current;
       currentUserId.current = nextUserId;
       setSession(nextSession);
+      // Supabase also fires this event when it renews the session. Reloading
+      // then would unmount the open screen and lose anything typed into it.
+      if (isSameUser) return;
       setProfile(null);
       setProfileError(null);
 
@@ -160,6 +167,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const uid = session?.user?.id;
     if (uid) await fetchProfile(uid);
   }, [session, fetchProfile]);
+
+  // Pick up a suspension or role change made while the app was in the background.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active' && currentUserId.current) void fetchProfile(currentUserId.current);
+    });
+    return () => subscription.remove();
+  }, [fetchProfile]);
 
   return (
     <AuthContext.Provider value={{ session, profile, profileError, role: profile?.role ?? null, isLoading, signIn, signUp, signOut, refreshProfile }}>

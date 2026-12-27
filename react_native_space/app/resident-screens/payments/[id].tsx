@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Share } from 'react-native';
 import { Button } from 'react-native-paper';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../../../src/context/AuthContext';
+import { useFocusRefresh } from '../../../src/hooks/useFocusRefresh';
 import { supabase } from '../../../src/lib/supabase';
 import StatusBadge from '../../../src/components/StatusBadge';
 import LoadingState from '../../../src/components/LoadingState';
@@ -15,9 +16,10 @@ export default function ReceiptScreen() {
   const { profile } = useAuth();
   const [payment, setPayment] = useState<Payment | null>(null);
   const [loading, setLoading] = useState(true);
-  useEffect(() => {
+  const load = useCallback(() => {
     supabase.from('payments').select('*, request:waste_collection_requests(request_reference, waste_category, quantity)').eq('id', id).single().then(({ data }) => { setPayment(data as any); setLoading(false); });
   }, [id]);
+  useFocusRefresh(load);
   if (loading) return <><Stack.Screen options={{ title: 'Receipt' }} /><LoadingState /></>;
   if (!payment) return <><Stack.Screen options={{ title: 'Receipt' }} /><Text style={{ padding: 24 }}>Not found</Text></>;
   const shareReceipt = () => {

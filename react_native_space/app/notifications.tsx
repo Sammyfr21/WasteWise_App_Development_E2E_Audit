@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Button } from 'react-native-paper';
@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import { useAuth } from '../src/context/AuthContext';
 import { useNotifications } from '../src/context/NotificationsContext';
+import { useFocusRefresh } from '../src/hooks/useFocusRefresh';
 import { supabase } from '../src/lib/supabase';
 import EmptyState from '../src/components/EmptyState';
 import LoadingState from '../src/components/LoadingState';
@@ -33,7 +34,7 @@ export default function NotificationsScreen() {
     setData((d as AppNotification[] | null) ?? []); setLoading(false);
   }, [uid]);
 
-  useEffect(() => { fetch_(); }, [fetch_]);
+  useFocusRefresh(fetch_);
   const onRefresh = useCallback(async () => { setRefreshing(true); await fetch_(); refreshBadge(); setRefreshing(false); }, [fetch_, refreshBadge]);
 
   const markAllRead = async () => {
@@ -46,7 +47,12 @@ export default function NotificationsScreen() {
     if (!n.is_read) { await supabase.from('notifications').update({ is_read: true }).eq('id', n.id); refreshBadge(); }
     if (n.related_request_id) {
       if (role === 'collector') router.push(`/collector-screens/job/${n.related_request_id}`);
+      else if (role === 'admin') router.push(`/admin/requests/${n.related_request_id}`);
       else router.push(`/resident-screens/request/${n.related_request_id}`);
+    } else if (n.related_report_id) {
+      if (role === 'collector') router.push(`/collector-screens/report/${n.related_report_id}`);
+      else if (role === 'admin') router.push(`/admin/reports/${n.related_report_id}`);
+      else router.push(`/resident-screens/report/${n.related_report_id}`);
     }
   };
 

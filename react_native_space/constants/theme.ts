@@ -31,6 +31,8 @@ export const statusColors: Record<string, { bg: string; text: string }> = {
   submitted: { bg: '#E3F2FD', text: '#1565C0' },
   under_review: { bg: '#FFF3E0', text: '#EF6C00' },
   resolved: { bg: '#E8F5E9', text: '#2E7D32' },
+  active: { bg: '#E8F5E9', text: '#2E7D32' },
+  suspended: { bg: '#FFEBEE', text: '#C62828' },
   unpaid: { bg: '#FFEBEE', text: '#C62828' },
   paid: { bg: '#E8F5E9', text: '#2E7D32' },
   failed: { bg: '#FFEBEE', text: '#B71C1C' },

@@ -1,7 +1,8 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, useWindowDimensions } from 'react-native';
 import { Stack } from 'expo-router';
 import { BarChart, PieChart, LineChart } from 'react-native-chart-kit';
+import { useFocusRefresh } from '../../src/hooks/useFocusRefresh';
 import { supabase } from '../../src/lib/supabase';
 import LoadingState from '../../src/components/LoadingState';
 import { colors, fonts, spacing, radii, shadows } from '../../constants/theme';
@@ -81,7 +82,7 @@ export default function AdminAnalytics() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { fetch_(); }, [fetch_]);
+  useFocusRefresh(fetch_);
 
   if (loading) return <><Stack.Screen options={{ title: 'Analytics' }} /><LoadingState /></>;
 

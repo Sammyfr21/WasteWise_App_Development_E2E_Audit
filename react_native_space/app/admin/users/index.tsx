@@ -1,8 +1,9 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Searchbar, Chip } from 'react-native-paper';
 import { Stack, router } from 'expo-router';
+import { useFocusRefresh } from '../../../src/hooks/useFocusRefresh';
 import { supabase } from '../../../src/lib/supabase';
 import StatusBadge from '../../../src/components/StatusBadge';
 import LoadingState from '../../../src/components/LoadingState';
@@ -22,7 +23,7 @@ export default function UsersIndex() {
     setUsers((data as Profile[] | null) ?? []); setLoading(false);
   }, [search]);
 
-  useEffect(() => { fetch_(); }, [fetch_]);
+  useFocusRefresh(fetch_);
   const onRefresh = useCallback(async () => { setRefreshing(true); await fetch_(); setRefreshing(false); }, [fetch_]);
 
   if (loading) return <><Stack.Screen options={{ title: 'Users' }} /><LoadingState /></>;
@@ -41,7 +42,7 @@ export default function UsersIndex() {
                 <Text style={styles.email}>{item?.email} • {item?.community}</Text>
               </View>
               <Chip style={styles.roleChip}>{item?.role}</Chip>
-              <StatusBadge status={item?.is_active ? 'completed' : 'cancelled'} />
+              <StatusBadge status={item?.is_active ? 'active' : 'suspended'} />
             </Pressable>
           )} />
       </View>

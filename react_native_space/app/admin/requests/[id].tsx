@@ -1,8 +1,10 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { Button, Snackbar, Dialog, Portal, TextInput as PaperInput } from 'react-native-paper';
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useFocusRefresh } from '../../../src/hooks/useFocusRefresh';
 import { supabase } from '../../../src/lib/supabase';
+import SignedPhoto from '../../../src/components/SignedPhoto';
 import StatusBadge from '../../../src/components/StatusBadge';
 import LoadingState from '../../../src/components/LoadingState';
 import { colors, fonts, spacing, radii, shadows } from '../../../constants/theme';
@@ -29,7 +31,7 @@ export default function AdminRequestDetail() {
     setLoading(false);
   }, [id]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useFocusRefresh(fetchData);
 
   const fetchCollectors = async () => {
     const { data } = await supabase.from('profiles').select('id, full_name').eq('role', 'collector').eq('is_active', true);
@@ -61,6 +63,9 @@ export default function AdminRequestDetail() {
           {req.collector_profile && <Text style={styles.detail}>Collector: {req.collector_profile.full_name}</Text>}
           {req.payment && <Text style={styles.detail}>Payment: GHS {Number(req.payment?.amount ?? 0).toFixed(2)} ({req.payment?.payment_status})</Text>}
         </View>
+
+        <SignedPhoto bucket="request-photos" path={req.photo_path} label="Request Photo" />
+        <SignedPhoto bucket="collection-photos" path={req.collection_photo_path} label="Proof of Collection" />
 
         <View style={styles.card}>
           <Text style={styles.sLabel}>History</Text>

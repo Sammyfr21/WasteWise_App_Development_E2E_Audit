@@ -1,10 +1,12 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Linking, RefreshControl } from 'react-native';
 import { Button, Snackbar, Dialog, Portal, TextInput as PaperInput } from 'react-native-paper';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import { useAuth } from '../../../../src/context/AuthContext';
+import { useFocusRefresh } from '../../../../src/hooks/useFocusRefresh';
 import { supabase } from '../../../../src/lib/supabase';
+import SignedPhoto from '../../../../src/components/SignedPhoto';
 import StatusBadge from '../../../../src/components/StatusBadge';
 import LoadingState from '../../../../src/components/LoadingState';
 import ErrorState from '../../../../src/components/ErrorState';
@@ -54,7 +56,7 @@ export default function RequestDetail() {
     setLoading(false);
   }, [id]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useFocusRefresh(fetchData);
 
   const onRefresh = useCallback(async () => { setRefreshing(true); await fetchData(); setRefreshing(false); }, [fetchData]);
 
@@ -71,8 +73,9 @@ export default function RequestDetail() {
   const submitFeedback = async () => {
     if (rating < 1) return;
     setSubmittingFeedback(true);
-    await supabase.from('feedback').insert({ user_id: session?.user?.id, request_id: id, rating, comment: comment || null });
+    const { error: e } = await supabase.from('feedback').insert({ user_id: session?.user?.id, request_id: id, rating, comment: comment || null });
     setSubmittingFeedback(false);
+    if (e) { setSnack(e.message); return; }
     setSnack('Thank you for your feedback!');
     fetchData();
   };
@@ -131,6 +134,13 @@ export default function RequestDetail() {
           {req.waste_description ? <Text style={styles.detail}><Text style={styles.detailLabel}>Description: </Text>{req.waste_description}</Text> : null}
           {req.additional_instructions ? <Text style={styles.detail}><Text style={styles.detailLabel}>Instructions: </Text>{req.additional_instructions}</Text> : null}
         </View>
+
+        {(req.photo_path || req.collection_photo_path) && (
+          <View style={styles.photos}>
+            <SignedPhoto bucket="request-photos" path={req.photo_path} label="Your Photo" />
+            <SignedPhoto bucket="collection-photos" path={req.collection_photo_path} label="Proof of Collection" />
+          </View>
+        )}
 
         {/* Collector */}
         {req.collector && (
@@ -216,6 +226,7 @@ export default function RequestDetail() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   card: { backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.md, marginHorizontal: spacing.md, marginTop: spacing.md, ...shadows.card },
+  photos: { marginHorizontal: spacing.md, marginTop: spacing.md, marginBottom: -spacing.md },
   ref: { fontFamily: fonts.bodySemiBold, fontSize: 18, color: colors.text, letterSpacing: 0.5, marginBottom: 4 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   meta: { fontFamily: fonts.body, fontSize: 13, color: colors.textSecondary, marginTop: 4 },

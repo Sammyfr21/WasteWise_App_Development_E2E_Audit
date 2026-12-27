@@ -1,7 +1,8 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Stack, router } from 'expo-router';
+import { useFocusRefresh } from '../../../src/hooks/useFocusRefresh';
 import { supabase } from '../../../src/lib/supabase';
 import LoadingState from '../../../src/components/LoadingState';
 import { colors, fonts, spacing, radii } from '../../../constants/theme';
@@ -14,7 +15,7 @@ export default function CollectorsIndex() {
     const { data: d } = await supabase.rpc('admin_collector_stats');
     setData(d ?? []); setLoading(false);
   }, []);
-  useEffect(() => { fetch_(); }, [fetch_]);
+  useFocusRefresh(fetch_);
   if (loading) return <><Stack.Screen options={{ title: 'Collectors' }} /><LoadingState /></>;
   return (
     <>

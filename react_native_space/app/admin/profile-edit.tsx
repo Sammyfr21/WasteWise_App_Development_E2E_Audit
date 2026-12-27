@@ -4,6 +4,7 @@ import { TextInput as PaperInput, Button, Snackbar } from 'react-native-paper';
 import { Stack, router } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 import { supabase } from '../../src/lib/supabase';
+import { PHONE_ERROR, isValidPhone, normalizePhone } from '../../src/lib/utils';
 import { colors, fonts, spacing, radii } from '../../constants/theme';
 
 export default function AdminProfileEdit() {
@@ -16,9 +17,10 @@ export default function AdminProfileEdit() {
 
   const save = async () => {
     if (!fullName.trim()) { setSnack('Name is required'); return; }
+    if (phone.trim() && !isValidPhone(phone)) { setSnack(PHONE_ERROR); return; }
     setSaving(true);
     const { error } = await supabase.from('profiles').update({
-      full_name: fullName.trim(), phone: phone.trim(), address: address.trim(),
+      full_name: fullName.trim(), phone: normalizePhone(phone), address: address.trim(),
       updated_at: new Date().toISOString(),
     }).eq('id', profile?.id);
     setSaving(false);

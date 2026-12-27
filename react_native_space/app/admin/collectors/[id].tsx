@@ -16,7 +16,8 @@ export default function CollectorDetail() {
   if (loading) return <><Stack.Screen options={{ title: 'Collector' }} /><LoadingState /></>;
   if (!user) return <><Stack.Screen options={{ title: 'Collector' }} /><Text style={{ padding: 24 }}>Not found</Text></>;
   const toggleActive = async () => {
-    await supabase.rpc('admin_set_active', { p_user_id: id, p_active: !user.is_active });
+    const { error } = await supabase.rpc('admin_set_active', { p_user_id: id, p_active: !user.is_active });
+    if (error) { setSnack(error.message); return; }
     setSnack(user.is_active ? 'Deactivated' : 'Activated');
     supabase.from('profiles').select('*').eq('id', id).single().then(({ data }) => setUser(data as any));
   };

@@ -10,7 +10,7 @@ export default function Index() {
   const { isOnboarded, isLoading: onbLoading } = useOnboarding();
 
   if (isLoading || onbLoading) return <Splash />;
-  if (session && profileError) return <ErrorState message={profileError} onRetry={() => { void refreshProfile(); }} />;
+  if (session && !profile && profileError) return <ErrorState message={profileError} onRetry={() => { void refreshProfile(); }} />;
   if (!isOnboarded) return <Redirect href="/onboarding" />;
   if (!session) return <Redirect href="/auth/login" />;
   if (profile && !profile.is_active) return <Redirect href="/suspended" />;
