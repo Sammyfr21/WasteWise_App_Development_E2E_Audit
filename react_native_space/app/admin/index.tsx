@@ -1,8 +1,9 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, RefreshControl } from 'react-native';
 import { Button } from 'react-native-paper';
 import { Stack, router } from 'expo-router';
 import Ionicons from '@react-native-vector-icons/ionicons';
+import { useFocusRefresh } from '../../src/hooks/useFocusRefresh';
 import { supabase } from '../../src/lib/supabase';
 import LoadingState from '../../src/components/LoadingState';
 import { colors, fonts, spacing, radii, shadows } from '../../constants/theme';
@@ -18,7 +19,7 @@ export default function AdminDashboard() {
     setOverview(data); setLoading(false);
   }, []);
 
-  useEffect(() => { fetch_(); }, [fetch_]);
+  useFocusRefresh(fetch_);
   const onRefresh = useCallback(async () => { setRefreshing(true); await fetch_(); setRefreshing(false); }, [fetch_]);
 
   if (loading) return <><Stack.Screen options={{ title: 'Dashboard' }} /><LoadingState /></>;

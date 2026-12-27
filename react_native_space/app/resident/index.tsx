@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@react-native-vector-icons/ionicons';
@@ -6,6 +6,7 @@ import MaterialDesignIcons from '@react-native-vector-icons/material-design-icon
 import { router } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 import { useNotifications } from '../../src/context/NotificationsContext';
+import { useFocusRefresh } from '../../src/hooks/useFocusRefresh';
 import { supabase } from '../../src/lib/supabase';
 import StatusBadge from '../../src/components/StatusBadge';
 import { colors, fonts, spacing, radii, shadows } from '../../constants/theme';
@@ -30,7 +31,7 @@ export default function ResidentHome() {
     setOutstanding(total);
   }, [uid]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useFocusRefresh(fetchData);
 
   const onRefresh = useCallback(async () => { setRefreshing(true); await fetchData(); setRefreshing(false); }, [fetchData]);
 

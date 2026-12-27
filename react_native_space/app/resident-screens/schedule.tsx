@@ -1,7 +1,8 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { Stack, router } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
+import { useFocusRefresh } from '../../src/hooks/useFocusRefresh';
 import { supabase } from '../../src/lib/supabase';
 import StatusBadge from '../../src/components/StatusBadge';
 import EmptyState from '../../src/components/EmptyState';
@@ -15,12 +16,13 @@ export default function Schedule() {
   const [requests, setRequests] = useState<WasteCollectionRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const uid = session?.user?.id;
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!uid) return;
     supabase.from('waste_collection_requests').select('*').eq('user_id', uid).not('status', 'in', '(cancelled,rejected,completed)').order('preferred_date').then(({ data }) => {
       setRequests((data as WasteCollectionRequest[] | null) ?? []); setLoading(false);
     });
   }, [uid]);
+  useFocusRefresh(load);
   if (loading) return <><Stack.Screen options={{ title: 'Schedule' }} /><LoadingState /></>;
   return (
     <>

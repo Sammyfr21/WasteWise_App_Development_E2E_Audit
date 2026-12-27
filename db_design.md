@@ -251,6 +251,7 @@ All are SECURITY DEFINER with role checks. They raise exceptions with readable m
 | `admin_set_role(p_user_id uuid, p_role user_role)` | admin | Cannot demote a collector with open jobs or demote yourself |
 | `admin_set_active(p_user_id uuid, p_active boolean)` | admin | Activates or suspends an account |
 | `admin_update_report(p_report_id uuid, p_status report_status, p_assigned_to uuid, p_notes text)` | admin | Notes required for resolved or rejected; sets resolved_at |
+| `collector_update_report(p_report_id uuid, p_status report_status, p_notes text)` | the collector assigned to the report | assigned → in_progress → resolved. Notes required for resolved; notifies the owner and admins |
 | `admin_record_payment(p_payment_id uuid, p_method payment_method, p_reference text)` | admin | unpaid or pending → paid with paid_at now. Reference required for mobile_money; auto `CASH-YYYYMMDD-xxxx` if null. Notifies the owner ("Payment confirmed") |
 | `admin_set_payment_status(p_payment_id uuid, p_status payment_status)` | admin | Allows pending, failed and refunded (refunded only from paid) |
 | `send_announcement(p_title text, p_message text, p_audience text) returns int` | admin | Inserts the announcement and notifications for active matching users; returns the recipient count |
@@ -337,7 +338,7 @@ RLS is enabled on every table.
 | Bucket | Access | Policies |
 |---|---|---|
 | `request-photos` | private | insert: path prefix `auth.uid()/`. select: owner, admin, or the collector assigned to a request whose photo_path matches |
-| `report-photos` | private | insert: own prefix. select: owner or admin |
+| `report-photos` | private | insert: own prefix. select: owner, admin, or the collector assigned to the report |
 | `collection-photos` | private | insert: collector own prefix. select: admin, the uploading collector, or the request owner |
 | `avatars` | public read | insert and update: own prefix only |
 

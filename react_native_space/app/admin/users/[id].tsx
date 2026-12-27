@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { Button, Snackbar, Dialog, Portal } from 'react-native-paper';
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useFocusRefresh } from '../../../src/hooks/useFocusRefresh';
 import { supabase } from '../../../src/lib/supabase';
 import LoadingState from '../../../src/components/LoadingState';
 import { colors, fonts, spacing, radii, shadows } from '../../../constants/theme';
@@ -15,20 +16,19 @@ export default function UserDetail() {
   const [confirmDialog, setConfirmDialog] = useState<'suspend' | 'activate' | 'collector' | null>(null);
   const [acting, setActing] = useState(false);
 
-  const fetch_ = async () => {
+  const fetch_ = useCallback(async () => {
     const { data } = await supabase.from('profiles').select('*').eq('id', id).single();
     setUser(data as any); setLoading(false);
-  };
-  useEffect(() => { fetch_(); }, [id]);
+  }, [id]);
+  useFocusRefresh(fetch_);
 
   const handleAction = async () => {
     setActing(true);
-    if (confirmDialog === 'suspend' || confirmDialog === 'activate') {
-      await supabase.rpc('admin_set_active', { p_user_id: id, p_active: confirmDialog === 'activate' });
-    } else if (confirmDialog === 'collector') {
-      await supabase.rpc('admin_set_role', { p_user_id: id, p_role: 'collector' });
-    }
+    const { error } = confirmDialog === 'collector'
+      ? await supabase.rpc('admin_set_role', { p_user_id: id, p_role: 'collector' })
+      : await supabase.rpc('admin_set_active', { p_user_id: id, p_active: confirmDialog === 'activate' });
     setActing(false); setConfirmDialog(null);
+    if (error) { setSnack(error.message); return; }
     setSnack('Done'); fetch_();
   };
 
@@ -59,7 +59,7 @@ export default function UserDetail() {
           <Dialog.Content><Text>Are you sure?</Text></Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setConfirmDialog(null)}>Cancel</Button>
-            <Button onPress={handleAction} loading={acting}>Confirm</Button>
+            <Button onPress={handleAction} loading={acting} disabled={acting}>Confirm</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>

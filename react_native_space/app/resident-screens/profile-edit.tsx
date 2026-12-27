@@ -4,7 +4,7 @@ import { TextInput, Button, Snackbar, Menu } from 'react-native-paper';
 import { Stack, router } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 import { supabase } from '../../src/lib/supabase';
-import { COMMUNITIES } from '../../src/lib/utils';
+import { COMMUNITIES, PHONE_ERROR, isValidPhone, normalizePhone } from '../../src/lib/utils';
 import { colors, radii, spacing } from '../../constants/theme';
 
 export default function ProfileEdit() {
@@ -15,8 +15,10 @@ export default function ProfileEdit() {
   const [menuVisible, setMenuVisible] = useState(false);
   const update = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
   const save = async () => {
+    if (!form.full_name.trim()) { setSnack('Name is required.'); return; }
+    if (!isValidPhone(form.phone)) { setSnack(PHONE_ERROR); return; }
     setLoading(true);
-    const { error } = await supabase.from('profiles').update({ full_name: form.full_name, phone: form.phone, address: form.address, community: form.community }).eq('id', profile?.id ?? '');
+    const { error } = await supabase.from('profiles').update({ full_name: form.full_name.trim(), phone: normalizePhone(form.phone), address: form.address, community: form.community }).eq('id', profile?.id ?? '');
     setLoading(false);
     if (error) { setSnack(error.message); return; }
     await refreshProfile();

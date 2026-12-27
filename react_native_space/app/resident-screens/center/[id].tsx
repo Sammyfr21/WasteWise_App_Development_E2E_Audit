@@ -1,23 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Linking } from 'react-native';
 import { Button } from 'react-native-paper';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import Ionicons from '@react-native-vector-icons/ionicons';
+import { useFocusRefresh } from '../../../src/hooks/useFocusRefresh';
 import { supabase } from '../../../src/lib/supabase';
 import LoadingState from '../../../src/components/LoadingState';
 import { colors, fonts, spacing, radii, shadows } from '../../../constants/theme';
 import type { RecyclingCenter } from '../../../src/types';
 
-const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-const DAY_LABELS: Record<string, string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 export default function CenterDetail() {
   const { id = '' } = useLocalSearchParams();
   const [center, setCenter] = useState<RecyclingCenter | null>(null);
   const [loading, setLoading] = useState(true);
-  useEffect(() => {
+  const load = useCallback(() => {
     supabase.from('recycling_centers').select('*').eq('id', id).single().then(({ data }) => { setCenter(data as any); setLoading(false); });
   }, [id]);
+  useFocusRefresh(load);
   if (loading) return <><Stack.Screen options={{ title: 'Center' }} /><LoadingState /></>;
   if (!center) return <><Stack.Screen options={{ title: 'Center' }} /><Text>Not found</Text></>;
   const hours = (center?.opening_hours ?? {}) as Record<string, { open: string; close: string } | null>;
@@ -36,7 +37,7 @@ export default function CenterDetail() {
           <Text style={styles.sLabel}>Opening Hours</Text>
           {DAYS.map(d => (
             <View key={d} style={styles.hourRow}>
-              <Text style={styles.dayLabel}>{DAY_LABELS[d]}</Text>
+              <Text style={styles.dayLabel}>{d}</Text>
               <Text style={styles.hourText}>{hours[d] ? `${hours[d]?.open} – ${hours[d]?.close}` : 'Closed'}</Text>
             </View>
           ))}

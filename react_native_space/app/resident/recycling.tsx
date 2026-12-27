@@ -1,10 +1,11 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, RefreshControl, Linking, Platform } from 'react-native';
 import { Chip, Searchbar, SegmentedButtons } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import { router } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
+import { useFocusRefresh } from '../../src/hooks/useFocusRefresh';
 import { supabase } from '../../src/lib/supabase';
 import EmptyState from '../../src/components/EmptyState';
 import LoadingState from '../../src/components/LoadingState';
@@ -27,7 +28,7 @@ export default function RecyclingTab() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { fetchCenters(); }, [fetchCenters]);
+  useFocusRefresh(fetchCenters);
 
   const toggleMat = (m: string) => setSelMats(prev => prev.includes(m) ? prev.filter(x => x !== m) : [...prev, m]);
 

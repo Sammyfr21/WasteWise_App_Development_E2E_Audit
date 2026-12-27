@@ -36,6 +36,20 @@ export const TIME_SLOTS: { key: TimeSlot; label: string; range: string }[] = [
 
 export const REQUEST_STEPS: RequestStatus[] = ['pending', 'approved', 'assigned', 'on_the_way', 'in_progress', 'collected', 'completed'];
 
+// Keep in step with public.normalize_phone() in supabase_launch_fixes.sql.
+export function normalizePhone(value: string): string {
+  const phone = value.replace(/[\s()-]/g, '');
+  if (/^0\d{9}$/.test(phone)) return `+233${phone.slice(1)}`;
+  if (/^233\d{9}$/.test(phone)) return `+${phone}`;
+  return phone;
+}
+
+export function isValidPhone(value: string): boolean {
+  return /^\+233\d{9}$/.test(normalizePhone(value));
+}
+
+export const PHONE_ERROR = 'Enter a Ghana phone number, like 0241234567 or +233241234567.';
+
 export function formatStatus(status: string): string {
   return (status ?? '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }

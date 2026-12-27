@@ -14,6 +14,7 @@ const rows: { icon: IoniconsName; label: string; route: string }[] = [
   { icon: 'create', label: 'Edit Profile', route: '/resident-screens/profile-edit' },
   { icon: 'lock-closed', label: 'Change Password', route: '/change-password' },
   { icon: 'document-text', label: 'My Requests', route: '/resident/requests' },
+  { icon: 'calendar', label: 'Collection Schedule', route: '/resident-screens/schedule' },
   { icon: 'cash', label: 'Payments', route: '/resident-screens/payments/' },
   { icon: 'notifications', label: 'Notification Preferences', route: '/resident-screens/notification-prefs' },
   { icon: 'book', label: 'Recycling Guide', route: '/resident-screens/education/' },

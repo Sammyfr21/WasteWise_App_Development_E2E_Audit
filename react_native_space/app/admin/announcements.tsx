@@ -1,7 +1,8 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { TextInput as PaperInput, Button, Snackbar, Chip } from 'react-native-paper';
 import { Stack } from 'expo-router';
+import { useFocusRefresh } from '../../src/hooks/useFocusRefresh';
 import { supabase } from '../../src/lib/supabase';
 import LoadingState from '../../src/components/LoadingState';
 import EmptyState from '../../src/components/EmptyState';
@@ -33,7 +34,7 @@ export default function AdminAnnouncements() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { fetchHistory(); }, [fetchHistory]);
+  useFocusRefresh(fetchHistory);
 
   const send = async () => {
     if (!title.trim() || !message.trim()) { setSnack('Title and message are required'); return; }
@@ -82,6 +83,7 @@ export default function AdminAnnouncements() {
           ))
         )}
       </ScrollView>
+      <Snackbar visible={!!snack} onDismiss={() => setSnack('')} duration={3000}>{snack}</Snackbar>
     </>
   );
 }

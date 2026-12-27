@@ -4,7 +4,7 @@ import { TextInput, Button, Snackbar, SegmentedButtons } from 'react-native-pape
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../src/context/AuthContext';
-import { COMMUNITIES } from '../../src/lib/utils';
+import { COMMUNITIES, isValidPhone, normalizePhone } from '../../src/lib/utils';
 import { colors, fonts, spacing, radii } from '../../constants/theme';
 import { Menu } from 'react-native-paper';
 
@@ -20,13 +20,12 @@ export default function Register() {
 
   const update = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
 
-  const phoneRegex = /^(\+233|0)[0-9]{9}$/;
-  const isValid = form.full_name.length >= 2 && form.email.includes('@') && phoneRegex.test(form.phone) && form.password.length >= 8 && form.password === form.confirmPw && form.address.length > 0;
+  const isValid = form.full_name.length >= 2 && form.email.includes('@') && isValidPhone(form.phone) && form.password.length >= 8 && form.password === form.confirmPw && form.address.length > 0;
 
   const handleSubmit = async () => {
     if (!isValid) { setError('Please check all fields.'); return; }
     setLoading(true); setError('');
-    const res = await signUp({ email: form.email, password: form.password, full_name: form.full_name, phone: form.phone, address: form.address, community: form.community, account_type: form.account_type });
+    const res = await signUp({ email: form.email, password: form.password, full_name: form.full_name, phone: normalizePhone(form.phone), address: form.address, community: form.community, account_type: form.account_type });
     setLoading(false);
     if (res.error) { setError(res.error); return; }
     if (res.needsConfirmation) { setSuccess(true); return; }

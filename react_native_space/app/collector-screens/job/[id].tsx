@@ -1,11 +1,13 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Linking, RefreshControl } from 'react-native';
 import { Button, Snackbar, Dialog, Portal, TextInput as PaperInput } from 'react-native-paper';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import Ionicons from '@react-native-vector-icons/ionicons';
 import * as ImagePicker from 'expo-image-picker';
+import { useFocusRefresh } from '../../../src/hooks/useFocusRefresh';
 import { supabase } from '../../../src/lib/supabase';
 import { uploadImageFromUri } from '../../../src/lib/storage';
+import SignedPhoto from '../../../src/components/SignedPhoto';
 import StatusBadge from '../../../src/components/StatusBadge';
 import LoadingState from '../../../src/components/LoadingState';
 import ErrorState from '../../../src/components/ErrorState';
@@ -49,7 +51,7 @@ export default function JobDetail() {
     setLoading(false);
   }, [id]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useFocusRefresh(fetchData);
   const onRefresh = useCallback(async () => { setRefreshing(true); await fetchData(); setRefreshing(false); }, [fetchData]);
 
   const doAction = async (action: string) => {
@@ -58,6 +60,11 @@ export default function JobDetail() {
     try {
       let photoPath: string | undefined;
       if (action === 'collected') {
+        // iOS refuses to open the camera unless permission was requested first.
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          throw new Error('Camera access is needed for the proof photo. Allow it in your phone settings, then try again.');
+        }
         const result = await ImagePicker.launchCameraAsync({ quality: 0.7 });
         if (result.canceled) return;
         const photoUri = result.assets?.[0]?.uri;
@@ -151,6 +158,13 @@ export default function JobDetail() {
           {req.additional_instructions ? <Text style={styles.detail}><Text style={styles.detailBold}>Instructions: </Text>{req.additional_instructions}</Text> : null}
         </View>
 
+        {(req.photo_path || req.collection_photo_path) && (
+          <View style={styles.photos}>
+            <SignedPhoto bucket="request-photos" path={req.photo_path} label="Customer Photo" />
+            <SignedPhoto bucket="collection-photos" path={req.collection_photo_path} label="Proof of Collection" />
+          </View>
+        )}
+
         {/* Navigate */}
         {req.latitude && req.longitude && (
           <Button mode="outlined" icon="navigation" onPress={() => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${req.latitude},${req.longitude}`)} textColor={colors.secondary} style={[styles.navBtn, { marginHorizontal: spacing.md }]}>Navigate</Button>
@@ -204,6 +218,7 @@ export default function JobDetail() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   card: { backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.md, marginHorizontal: spacing.md, marginTop: spacing.md, ...shadows.card },
+  photos: { marginHorizontal: spacing.md, marginTop: spacing.md, marginBottom: -spacing.md },
   sLabel: { fontFamily: fonts.subtitle, fontSize: 16, color: colors.text, marginBottom: spacing.sm },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   custRow: { flexDirection: 'row', alignItems: 'center' },

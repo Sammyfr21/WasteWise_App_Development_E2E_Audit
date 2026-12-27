@@ -1,7 +1,8 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, Image } from 'react-native';
 import { Button, Snackbar, Dialog, Portal, TextInput as PaperInput, Menu } from 'react-native-paper';
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useFocusRefresh } from '../../../src/hooks/useFocusRefresh';
 import { supabase } from '../../../src/lib/supabase';
 import StatusBadge from '../../../src/components/StatusBadge';
 import LoadingState from '../../../src/components/LoadingState';
@@ -48,7 +49,7 @@ export default function AdminReportDetail() {
     setLoading(false);
   }, [id]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useFocusRefresh(fetchData);
 
   const updateStatus = async (newStatus: ReportStatus) => {
     setActing(true);

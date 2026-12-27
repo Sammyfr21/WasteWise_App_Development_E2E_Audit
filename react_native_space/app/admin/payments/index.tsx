@@ -1,8 +1,9 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, Pressable, RefreshControl } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Searchbar, Menu, Button, Dialog, Portal, TextInput as PaperInput, Snackbar } from 'react-native-paper';
 import { Stack } from 'expo-router';
+import { useFocusRefresh } from '../../../src/hooks/useFocusRefresh';
 import { supabase } from '../../../src/lib/supabase';
 import StatusBadge from '../../../src/components/StatusBadge';
 import LoadingState from '../../../src/components/LoadingState';
@@ -50,7 +51,7 @@ export default function AdminPaymentsIndex() {
     setData((d as any) ?? []); setLoading(false);
   }, [search, filter]);
 
-  useEffect(() => { fetch_(); }, [fetch_]);
+  useFocusRefresh(fetch_);
 
   const recordPayment = async () => {
     if (!dialog?.id) return;
