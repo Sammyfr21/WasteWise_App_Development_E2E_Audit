@@ -6,6 +6,8 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
+const MAX_ACCOUNTS_PER_PHONE = 5;
+
 const invalidCredentials = () =>
   Response.json({ error: 'Invalid phone number or password.' }, {
     status: 401,
@@ -16,6 +18,14 @@ function getRequiredEnvironment(name: string): string {
   const value = Deno.env.get(name);
   if (!value) throw new Error(`Missing server environment variable: ${name}`);
   return value;
+}
+
+// Keep in step with public.normalize_phone() in supabase_launch_fixes.sql.
+function normalizePhone(value: string): string {
+  const phone = value.replace(/[\s()-]/g, '');
+  if (/^0\d{9}$/.test(phone)) return `+233${phone.slice(1)}`;
+  if (/^233\d{9}$/.test(phone)) return `+${phone}`;
+  return phone;
 }
 
 async function hmac(secret: string, value: string): Promise<string> {
@@ -70,7 +80,7 @@ Deno.serve(async request => {
   }
 
   const input = parsedBody as { phone?: unknown; password?: unknown };
-  const phone = typeof input.phone === 'string' ? input.phone.trim() : '';
+  const phone = typeof input.phone === 'string' ? normalizePhone(input.phone) : '';
   const password = typeof input.password === 'string' ? input.password : '';
   if (!phone || phone.length > 32 || !password || password.length > 256) {
     return invalidCredentials();
@@ -116,12 +126,17 @@ Deno.serve(async request => {
       });
     }
 
+    // Also match the local 0XXXXXXXXX form, for profiles saved before numbers
+    // were normalized.
+    const storedForms = phone.startsWith('+233') ? [phone, `0${phone.slice(4)}`] : [phone];
     const { data: profiles, error: profileError } = await adminClient
       .from('profiles')
       .select('email')
-      .eq('phone', phone)
+      .in('phone', storedForms)
       .eq('is_active', true)
-      .limit(2);
+      .neq('email', '')
+      .order('created_at', { ascending: true })
+      .limit(MAX_ACCOUNTS_PER_PHONE);
     if (profileError) {
       console.error('Phone sign-in profile lookup is unavailable.');
       return Response.json({ error: 'Phone sign-in is temporarily unavailable.' }, {
@@ -130,20 +145,24 @@ Deno.serve(async request => {
       });
     }
 
-    const profileFound = profiles?.length === 1 && Boolean(profiles[0].email);
-    const email = profileFound ? profiles[0].email : `${phoneHash}@invalid.invalid`;
-    const { data: authData, error: authError } = await authClient.auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (!profileFound || authError || !authData.session) {
-      return invalidCredentials();
+    // Families can share a number, so the password decides which account opens.
+    // An unknown number still makes one attempt, to keep the timing similar.
+    const emails = profiles?.length
+      ? profiles.map(profile => profile.email as string)
+      : [`${phoneHash}@invalid.invalid`];
+    for (const email of emails) {
+      const { data: authData, error: authError } = await authClient.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (!authError && authData.session) {
+        return Response.json({
+          access_token: authData.session.access_token,
+          refresh_token: authData.session.refresh_token,
+        }, { headers: corsHeaders });
+      }
     }
-
-    return Response.json({
-      access_token: authData.session.access_token,
-      refresh_token: authData.session.refresh_token,
-    }, { headers: corsHeaders });
+    return invalidCredentials();
   } catch (error) {
     console.error(
       error instanceof Error ? error.message : 'Phone sign-in failed unexpectedly.',

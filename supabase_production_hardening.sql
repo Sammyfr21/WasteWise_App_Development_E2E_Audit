@@ -517,6 +517,7 @@ END $$;
 
 -- Replace broad Storage policies with owner/relationship-aware policies.
 DROP POLICY IF EXISTS "Authenticated users upload request photos" ON storage.objects;
+DROP POLICY IF EXISTS "Users upload their own request photos" ON storage.objects;
 CREATE POLICY "Users upload their own request photos"
 ON storage.objects FOR INSERT WITH CHECK (
   bucket_id = 'request-photos'
@@ -525,6 +526,7 @@ ON storage.objects FOR INSERT WITH CHECK (
 );
 
 DROP POLICY IF EXISTS "Authenticated users read request photos" ON storage.objects;
+DROP POLICY IF EXISTS "Users read visible request photos" ON storage.objects;
 CREATE POLICY "Users read visible request photos"
 ON storage.objects FOR SELECT USING (
   bucket_id = 'request-photos'
@@ -540,6 +542,7 @@ ON storage.objects FOR SELECT USING (
 );
 
 DROP POLICY IF EXISTS "Authenticated users upload report photos" ON storage.objects;
+DROP POLICY IF EXISTS "Users upload their own report photos" ON storage.objects;
 CREATE POLICY "Users upload their own report photos"
 ON storage.objects FOR INSERT WITH CHECK (
   bucket_id = 'report-photos'
@@ -548,6 +551,7 @@ ON storage.objects FOR INSERT WITH CHECK (
 );
 
 DROP POLICY IF EXISTS "Authenticated users read report photos" ON storage.objects;
+DROP POLICY IF EXISTS "Users read visible report photos" ON storage.objects;
 CREATE POLICY "Users read visible report photos"
 ON storage.objects FOR SELECT USING (
   bucket_id = 'report-photos'
@@ -563,6 +567,7 @@ ON storage.objects FOR SELECT USING (
 );
 
 DROP POLICY IF EXISTS "Collectors upload collection photos" ON storage.objects;
+DROP POLICY IF EXISTS "Collectors upload their own collection photos" ON storage.objects;
 CREATE POLICY "Collectors upload their own collection photos"
 ON storage.objects FOR INSERT WITH CHECK (
   bucket_id = 'collection-photos'
@@ -571,6 +576,7 @@ ON storage.objects FOR INSERT WITH CHECK (
 );
 
 DROP POLICY IF EXISTS "Authenticated users read collection photos" ON storage.objects;
+DROP POLICY IF EXISTS "Users read visible collection photos" ON storage.objects;
 CREATE POLICY "Users read visible collection photos"
 ON storage.objects FOR SELECT USING (
   bucket_id = 'collection-photos'
@@ -585,6 +591,7 @@ ON storage.objects FOR SELECT USING (
 );
 
 DROP POLICY IF EXISTS "Users upload avatars" ON storage.objects;
+DROP POLICY IF EXISTS "Users upload their own avatars" ON storage.objects;
 CREATE POLICY "Users upload their own avatars"
 ON storage.objects FOR INSERT WITH CHECK (
   bucket_id = 'avatars'
