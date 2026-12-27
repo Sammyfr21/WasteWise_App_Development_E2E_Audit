@@ -47,7 +47,7 @@ export default function PaymentsScreen() {
           <Text style={styles.heroSub}>{unpaidCount} unpaid charge{unpaidCount !== 1 ? 's' : ''}</Text>
         </View>
         <View style={[styles.infoBanner, { margin: spacing.md }]}>
-          <Text style={styles.infoText}>Pay your collector in cash or Mobile Money. Your record updates once WasteWise confirms it.</Text>
+          <Text style={styles.infoText}>Tap a charge to see how you can pay it. If you pay your collector in cash, your record updates once WasteWise confirms it.</Text>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 44, marginBottom: 8 }} contentContainerStyle={{ paddingHorizontal: spacing.md, gap: spacing.xs }}>
           {FILTERS.map(f => <Chip key={f} selected={filter === f} onPress={() => setFilter(f)} style={[styles.chip, filter === f && styles.chipActive]} textStyle={filter === f ? { color: '#FFF' } : undefined}>{f}</Chip>)}
