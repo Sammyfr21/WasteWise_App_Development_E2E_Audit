@@ -36,7 +36,26 @@ Use a dedicated Supabase test project first. The repository migrations are:
    - `exp://**` and `exps://**` while testing with Expo Go; remove them before launch
    - your website address followed by `/**`, if you publish the web version
 
+9. Optional: turn on Mobile Money payments, described under **Mobile Money with Paystack** below.
+
 Already have a live project? Run step 4, redeploy the function in step 5, and check step 8. Step 4 also converts saved phone numbers to the `+233` format and deletes unpaid charges that belong to cancelled or rejected requests.
+
+## Mobile Money with Paystack
+
+Until this is set up, the app hides the **Pay with Mobile Money** button and residents pay their collector as before.
+
+1. Open a [Paystack](https://paystack.com) business account in Ghana. You can finish the setup in test mode before Paystack approves the account.
+2. Run `supabase_online_payments.sql` in the SQL Editor, after the four files above.
+3. Add the Paystack **secret key** (starts with `sk_test_` or `sk_live_`) as `PAYSTACK_SECRET_KEY` in the Edge Function secrets. Never put it in the app or in `.env`.
+4. Deploy both functions:
+   `supabase functions deploy paystack-payment --project-ref <project-ref>`
+   `supabase functions deploy paystack-webhook --no-verify-jwt --project-ref <project-ref>`
+5. In the Paystack dashboard, set the webhook URL to `https://<project-ref>.supabase.co/functions/v1/paystack-webhook`.
+6. If Paystack shows a webhook signing secret (starts with `whsec_`), add it as `PAYSTACK_WEBHOOK_SECRET`.
+7. If you publish the web version, add its address as `APP_WEB_ORIGINS`, for example `https://app.example.com`. Separate several addresses with commas.
+8. Pay a small charge in test mode, then replace the test keys with the live ones and set the live webhook URL.
+
+The amount always comes from the database, and a charge is marked paid only after the server confirms it with Paystack. If money arrives for a charge that was cancelled or already paid, admins get an **Online payment needs a refund** notification. Refunds are made in the Paystack dashboard.
 
 ## Verify the backend
 

@@ -2,3 +2,11 @@ project_id = "wastewise"
 
 [functions.phone-password-sign-in]
 verify_jwt = true
+
+[functions.paystack-payment]
+verify_jwt = true
+
+# Called by Paystack, which has no Supabase login. The function checks Paystack's
+# signature instead.
+[functions.paystack-webhook]
+verify_jwt = false
